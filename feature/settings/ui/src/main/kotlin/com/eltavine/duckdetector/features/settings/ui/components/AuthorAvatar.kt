@@ -47,18 +47,24 @@ import kotlinx.coroutines.withContext
 internal fun AuthorAvatar(
     profile: AuthorProfile,
     modifier: Modifier = Modifier,
+    trace: ContributorTrace? = null,
+    onBitmapDelivered: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val avatarBitmap by produceState<ImageBitmap?>(null, profile.avatarAssetPath, context) {
+        var decodeNs = 0L
         value = withContext(Dispatchers.IO) {
+            val started = if (trace != null) System.nanoTime() else 0L
             profile.avatarAssetPath?.let { assetPath ->
                 runCatching {
                     context.assets.open(assetPath).use { stream ->
                         BitmapFactory.decodeStream(stream)?.asImageBitmap()
                     }
                 }.getOrNull()
-            }
+            }.also { if (trace != null) decodeNs = System.nanoTime() - started }
         }
+        if (value != null) onBitmapDelivered?.invoke()
+        trace?.decoded(decodeNs, value?.width, value?.height)
     }
 
     Box(

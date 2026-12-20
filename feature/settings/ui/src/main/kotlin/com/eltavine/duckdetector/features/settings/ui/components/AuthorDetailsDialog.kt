@@ -39,7 +39,12 @@ import androidx.compose.material3.FilledTonalButton
 import com.eltavine.duckdetector.core.ui.components.DuckIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
+import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import io.github.neoruaa.glasmio.core.LocalGlassAppearance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +76,8 @@ internal fun AuthorDetailsDialog(
     profile: AuthorProfile,
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit = {},
+    trace: ContributorTrace? = null,
+    perfetto: ContributorPerfetto? = null,
 ) {
     val context = LocalContext.current
     if (LocalUiMode.current == UiMode.Miuix) {
@@ -196,20 +203,32 @@ internal fun AuthorDetailsDialog(
             }
     }
     if (LocalUiMode.current == UiMode.Glasmio) {
-        GlasmioDetailSheet(
-            title = stringResource(R.string.author_details_title),
-            closeLabel = stringResource(R.string.author_details_close),
-            onDismiss = onDismiss,
-            visible = show,
-            onDismissFinished = onDismissFinished,
-            actions = {
-                AdaptiveButton(
-                    onClick = { openExternalUri(context, profile.profileUrl) },
-                    modifier = Modifier.fillMaxWidth(),
-                    prominent = true,
-                ) { WrapSafeText(stringResource(R.string.author_view_github)) }
-            },
-        ) { GlasmioAuthorProfile(profile) }
+        // Diagnostic controls affect only this dialog; they never change saved preferences.
+        val appearance = LocalGlassAppearance.current
+        val effective = remember(trace, appearance) {
+            when {
+                trace == null -> appearance
+                Log.isLoggable("DuckFlatSheet", Log.DEBUG) -> appearance.copy(reduceTransparency = true)
+                Log.isLoggable("DuckBlurOnly", Log.DEBUG) -> appearance.copy(liquidGlassEnabled = false)
+                else -> appearance
+            }
+        }
+        CompositionLocalProvider(LocalGlassAppearance provides effective) {
+            GlasmioDetailSheet(
+                title = stringResource(R.string.author_details_title),
+                closeLabel = stringResource(R.string.author_details_close),
+                onDismiss = onDismiss,
+                visible = show,
+                onDismissFinished = onDismissFinished,
+                actions = {
+                    AdaptiveButton(
+                        onClick = { openExternalUri(context, profile.profileUrl) },
+                        modifier = Modifier.fillMaxWidth(),
+                        prominent = true,
+                    ) { WrapSafeText(stringResource(R.string.author_view_github)) }
+                },
+            ) { GlasmioAuthorProfile(profile, trace, perfetto) }
+        }
         return
     }
     AlertDialog(
@@ -239,14 +258,20 @@ internal fun AuthorDetailsDialog(
 }
 
 @Composable
-private fun GlasmioAuthorProfile(profile: AuthorProfile) {
+private fun GlasmioAuthorProfile(profile: AuthorProfile, trace: ContributorTrace?, perfetto: ContributorPerfetto?) {
+    if (trace != null || perfetto != null) SideEffect {
+        trace?.profileCommit()
+        perfetto?.profileCommit()
+    }
     val colors = LocalGlassColors.current
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
+            .then(perfetto?.profileModifier ?: Modifier)
+            .then(trace?.profileModifier ?: Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AuthorAvatar(profile = profile, modifier = Modifier.size(88.dp))
+        AuthorAvatar(profile = profile, modifier = Modifier.size(88.dp), trace = trace)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),

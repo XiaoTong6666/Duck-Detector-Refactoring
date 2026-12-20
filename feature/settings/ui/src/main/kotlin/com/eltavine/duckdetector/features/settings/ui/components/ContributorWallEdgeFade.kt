@@ -17,18 +17,24 @@
 
 package com.eltavine.duckdetector.features.settings.ui.components
 
+import android.os.Build
+import android.os.Trace
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 
 internal fun Modifier.wallEdgeFade(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithCache {
+            if (size.width <= 0f || size.height <= 0f) return@drawWithCache onDrawWithContent { drawContent() }
             val fade = 36.dp.toPx().coerceAtMost(size.minDimension / 4)
             fun stops(fraction: Float) = arrayOf(
                 0f to Color.Transparent,
@@ -40,9 +46,50 @@ internal fun Modifier.wallEdgeFade(): Modifier =
             )
             val horizontal = Brush.horizontalGradient(*stops(fade / size.width))
             val vertical = Brush.verticalGradient(*stops(fade / size.height))
+            val horizontalEdge = wallFadeClipEdge(fade, size.width)
+            val verticalEdge = wallFadeClipEdge(fade, size.height)
+            var traceAreaReported = false
             onDrawWithContent {
                 drawContent()
-                drawRect(horizontal, blendMode = BlendMode.DstIn)
-                drawRect(vertical, blendMode = BlendMode.DstIn)
+                val trace = Build.VERSION.SDK_INT >= 29 && Trace.isEnabled()
+                if (trace) {
+                    if (!traceAreaReported) {
+                        traceAreaReported = true
+                        val full = size.width * size.height * 2
+                        val written = (horizontalEdge?.times(2) ?: size.width) * size.height +
+                            size.width * (verticalEdge?.times(2) ?: size.height)
+                        Trace.setCounter("Duck.Contributor.wall_mask_full_px", full.toLong())
+                        Trace.setCounter("Duck.Contributor.wall_mask_scissor_px", written.toLong())
+                    }
+                    Trace.beginSection("Duck.Contributor.wall_mask_record")
+                } else {
+                    traceAreaReported = false
+                }
+                try {
+                    drawWallEdgeMask(horizontal, horizontalEdge, horizontal = true)
+                    drawWallEdgeMask(vertical, verticalEdge, horizontal = false)
+                } finally {
+                    if (trace) Trace.endSection()
+                }
             }
         }
+
+/** Keep the original midpoint transition, pixel centers, and AA guard inside either clip. */
+internal fun wallFadeClipEdge(fadePx: Float, extentPx: Float): Float? {
+    val guardedFade = ceil(fadePx) + 2f
+    return guardedFade.takeIf { it.isFinite() && it > 0f && it * 2f < extentPx }
+}
+
+private fun DrawScope.drawWallEdgeMask(brush: Brush, edge: Float?, horizontal: Boolean) {
+    if (edge == null) {
+        drawRect(brush, blendMode = BlendMode.DstIn)
+    } else if (horizontal) {
+        // Keep the original full-resolution brush and draw size. Only the canvas clip
+        // changes: in the middle the original DstIn multiplied the destination by one.
+        clipRect(right = edge) { drawRect(brush, blendMode = BlendMode.DstIn) }
+        clipRect(left = size.width - edge) { drawRect(brush, blendMode = BlendMode.DstIn) }
+    } else {
+        clipRect(bottom = edge) { drawRect(brush, blendMode = BlendMode.DstIn) }
+        clipRect(top = size.height - edge) { drawRect(brush, blendMode = BlendMode.DstIn) }
+    }
+}

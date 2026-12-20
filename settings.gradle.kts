@@ -86,3 +86,8 @@ includeModules("core", depth = 1)
 // Keep the UI framework as a Git submodule and an independent Gradle build. Its own version
 // catalog is authoritative; including it as a regular project would merge Duck's catalog into it.
 includeBuild("uihelper")
+
+// Opt in with -Pglasmio.dir=/absolute/path/to/Glasmio.
+if (providers.gradleProperty("glasmio.dir").isPresent) {
+    includeBuild("uihelper/gradle/glasmio-local")
+}

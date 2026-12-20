@@ -51,6 +51,8 @@ limitations under the License.
         android:supportsRtl="true"
         android:theme="@style/Theme.DuckDetector"
         tools:targetApi="tiramisu">
+        <!-- Opt in only in a local performance Release build (-PduckUiPerfetto=true). -->
+        <profileable android:shell="${duckUiPerfettoShell}" />
         <meta-data
             android:name="com.eltavine.duckdetector.PRELOAD_VERSION_CODE"
             android:value="${duckDetectorVersionCode}" />

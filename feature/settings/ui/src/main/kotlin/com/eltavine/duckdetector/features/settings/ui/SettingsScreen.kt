@@ -32,11 +32,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberOverscrollEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
+import io.github.neoruaa.glasmio.core.LocalGlassAppearance
+import io.github.neoruaa.glasmio.core.LocalGlassColors
 import io.github.xiaotong6666.uihelper.adaptive.UiContentSpacing
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.eltavine.duckdetector.core.designsystem.theme.DuckTheme
 import com.eltavine.duckdetector.features.settings.presentation.model.SettingsUiState
+import com.eltavine.duckdetector.features.settings.presentation.model.SettingsUpdateStatus
 import com.eltavine.duckdetector.features.settings.ui.components.AboutSection
 import com.eltavine.duckdetector.features.settings.ui.components.ConsentSettingItem
 import com.eltavine.duckdetector.features.settings.ui.components.ConsentPermissionButton
@@ -166,13 +171,25 @@ private fun SettingsPage(
         )
     }
     if (glass) {
-        GlasmioLazyPage(contentPadding = scaffoldPadding, modifier = modifier, sectionSpacing = spacing.settingsGlasmioSectionGap) {
+        val list = rememberLazyListState()
+        val pageAppearance = rememberUpdatedState(Triple(uiState, LocalGlassColors.current, LocalGlassAppearance.current))
+        GlasmioLazyPage(contentPadding = scaffoldPadding, modifier = modifier, state = list,
+            sectionSpacing = spacing.settingsGlasmioSectionGap) {
             boundedItem(key = "appearance", maxWidth = 720.dp) { appearance() }
             if (consentToggles.isNotEmpty()) boundedItem(key = "detection", maxWidth = 720.dp) { detection() }
             boundedItem(key = "network", maxWidth = 720.dp) { network() }
             boundedItem(key = "important", maxWidth = 720.dp) { ImportantSection() }
             boundedItem(key = "about", maxWidth = 720.dp) { about() }
-            boundedItem(key = "contributors", maxWidth = 720.dp) { ContributorsSection() }
+            boundedItem(key = "contributors", maxWidth = 720.dp) {
+                ContributorsSection(
+                    pageBackdropKey = {
+                    val (settings, colors, appearance) = pageAppearance.value
+                    // These are child-layer updates as well as layout changes. Neither ought to
+                    // depend on the dialog's gesture or the root view's incidental pre-draws.
+                    if (list.isScrollInProgress || settings.updateStatus == SettingsUpdateStatus.CHECKING) null
+                    else listOf(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset, settings, colors, appearance)
+                })
+            }
             boundedItem(key = "wordmark", maxWidth = 720.dp) { ContributorNameWordmark() }
             item(key = "end") { Spacer(Modifier.height(spacing.settingsContentEnd)) }
         }

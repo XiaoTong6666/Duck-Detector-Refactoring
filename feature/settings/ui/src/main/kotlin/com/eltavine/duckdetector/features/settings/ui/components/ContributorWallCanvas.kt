@@ -19,6 +19,7 @@ package com.eltavine.duckdetector.features.settings.ui.components
 
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -51,6 +52,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -76,6 +80,7 @@ internal fun ContributorWallCanvas(
     authors: List<AuthorProfile>,
     onSelect: (AuthorProfile) -> Unit,
     modifier: Modifier = Modifier,
+    backdropContent: ContributorBackdropContent? = null,
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1.5f) }
     var offset by rememberSaveable(stateSaver = WallOffsetSaver) { mutableStateOf(Offset.Zero) }
@@ -97,9 +102,15 @@ internal fun ContributorWallCanvas(
         val fitScale = geometry.fitScale(available)
         val center = Offset(viewport.width / 2, viewport.height / 2)
 
+        fun updateVisibleTransform(nextOffset: Offset, nextZoom: Float = zoom) {
+            if (offset != nextOffset || zoom != nextZoom) backdropContent?.contentChanged()
+            offset = nextOffset
+            zoom = nextZoom
+        }
+
         LaunchedEffect(geometry, viewport) {
             motionJob?.cancel()
-            offset = constrainWallOffset(offset, geometry.panLimit(available, fitScale * zoom))
+            updateVisibleTransform(constrainWallOffset(offset, geometry.panLimit(available, fitScale * zoom)))
         }
 
         Box(
@@ -165,11 +176,9 @@ internal fun ContributorWallCanvas(
                                 if (centroid != Offset.Unspecified) {
                                     rawOffset = zoomAround(rawOffset, centroid - center, pan, nextZoom / zoom)
                                 }
-                                zoom = nextZoom
-                                offset = resistWallOffset(
-                                    rawOffset,
-                                    geometry.panLimit(available, fitScale * zoom),
-                                    viewport,
+                                updateVisibleTransform(
+                                    resistWallOffset(rawOffset, geometry.panLimit(available, fitScale * nextZoom), viewport),
+                                    nextZoom,
                                 )
                                 event.changes.forEach { it.consume() }
                             }
@@ -188,7 +197,7 @@ internal fun ContributorWallCanvas(
                                     limit = geometry.panLimit(available, fitScale * zoom),
                                     viewport = viewport,
                                     decay = decay,
-                                ) { offset = it }
+                                ) { updateVisibleTransform(it) }
                             }
                         }
                     }
@@ -197,8 +206,14 @@ internal fun ContributorWallCanvas(
         ) {
             authors.forEachIndexed { index, profile ->
                 key(profile.login) {
+                    var indicationCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                    val interactions = rememberContributorBackdropIndication(backdropContent) {
+                        indicationCoordinates?.takeIf { it.isAttached }
+                            ?.boundsInWindow(clipBounds = false)?.inflate(2f)
+                    }
                     AuthorAvatar(
                         profile = profile,
+                        onBitmapDelivered = backdropContent?.let { it::contentChanged },
                         modifier = Modifier
                             .size(avatarSize)
                             .graphicsLayer {
@@ -210,7 +225,12 @@ internal fun ContributorWallCanvas(
                                 translationY = bubble.position.y
                             }
                             .clip(CircleShape)
+                            .then(if (backdropContent == null) Modifier else Modifier.onGloballyPositioned {
+                                indicationCoordinates = it
+                            })
                             .clickable(
+                                interactionSource = interactions,
+                                indication = LocalIndication.current,
                                 role = Role.Button,
                                 onClickLabel = detailsLabel,
                                 onClick = { onSelect(profile) },

@@ -22,7 +22,12 @@ import com.eltavine.duckdetector.buildlogic.generateDetectorCards
 plugins {
     id("duckdetector.android.application")
     id("duckdetector.android.apk-artifacts")
-    id("io.github.xiaotong6666.uihelper.glasmio-assets")
+    id("io.github.xiaotong6666.uihelper.glasmio-assets") apply false
+}
+
+// Local Glasmio packages its own symbols; only shrink prebuilt releases here.
+if (!providers.gradleProperty("glasmio.dir").isPresent) {
+    apply(plugin = "io.github.xiaotong6666.uihelper.glasmio-assets")
 }
 
 android {
@@ -30,6 +35,8 @@ android {
 
     defaultConfig {
         applicationId = "com.eltavine.duckdetector"
+        manifestPlaceholders["duckUiPerfettoShell"] =
+            (providers.gradleProperty("duckUiPerfetto").orNull == "true").toString()
     }
 
     // This fixture needs the app's assembled native library; its source stays with the feature.
