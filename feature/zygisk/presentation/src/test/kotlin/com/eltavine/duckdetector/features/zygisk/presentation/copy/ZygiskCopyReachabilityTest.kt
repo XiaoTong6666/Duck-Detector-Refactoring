@@ -47,6 +47,10 @@ import com.eltavine.duckdetector.features.zygisk.domain.ZygiskSolistAccountingSe
 import com.eltavine.duckdetector.features.zygisk.domain.ZygiskSolistAccountingState
 import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStage
 import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStartupIo
+import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStartupReadObservation
+import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStartupReadState
+import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStartupReadTrigger
+import com.eltavine.duckdetector.features.zygisk.presentation.ZygiskCardModelMapper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,6 +68,33 @@ class ZygiskCopyReachabilityTest {
 
     private fun collect(report: ZygiskReport) {
         collect(ZygiskCardCopyMapper().map(report))
+    }
+
+    private fun startupReadReports() = listOf(
+        ZygiskStartupReadTrigger.ORDINARY_VS_ISOLATED_EARLY,
+        ZygiskStartupReadTrigger.ISOLATED_VS_APP_ZYGOTE,
+    ).map { trigger ->
+        testReport().copy(
+            startupReadDiff = ZygiskStartupReadObservation(state = ZygiskStartupReadState.DETECTED, trigger = trigger),
+        )
+    }
+
+    @Test
+    fun `startup read verdict and summary match the report even with other findings`() {
+        val mapper = ZygiskCardModelMapper()
+        val english = ZygiskEnglishResources.load()
+        startupReadReports().forEach { report ->
+            listOf(
+                report,
+                report.copy(fdTrapDetected = true),
+                report.copy(nativeStrongHitCount = 1),
+                report.copy(systemPtrace = testPtrace(SystemPtraceVerdict.TRACED)),
+            ).forEach { input ->
+                val card = mapper.map(input)
+                assertEquals(card.verdict, english.render(card.copy.verdict))
+                assertEquals(card.summary, english.render(card.copy.summary))
+            }
+        }
     }
 
     @Test
@@ -168,6 +199,7 @@ class ZygiskCopyReachabilityTest {
             collect(report)
         }
         collect(testReport())
+        startupReadReports().forEach(::collect)
         collect(testReport(nativeStrongHitCount = 1))
         collect(testReport(nativeStrongHitCount = 2))
         collect(testReport(heuristicHitCount = 2))

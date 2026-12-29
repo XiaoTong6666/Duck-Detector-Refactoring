@@ -28,6 +28,7 @@ limitations under the License.
     <string name="zygisk_copy_verdict_loading">Scanning Zygisk runtime traces</string>
     <string name="zygisk_copy_verdict_failed">Zygisk scan failed</string>
     <string name="zygisk_copy_verdict_fd_positive">Cross-process FD trap is positive</string>
+    <string name="zygisk_copy_verdict_startup_read">Startup read I/O anomaly detected</string>
     <string name="zygisk_copy_verdict_ptrace_detected">System ptrace evidence detected</string>
     <string name="zygisk_copy_verdict_heuristic_one">One heuristic family needs review</string>
     <string name="zygisk_copy_verdict_clean">No Zygisk runtime signal</string>
@@ -35,6 +36,8 @@ limitations under the License.
     <string name="zygisk_copy_summary_loading">The detector is collecting runtime traces, cross-process specialization evidence, and init and zygote ptrace I/O checks.</string>
     <string name="zygisk_copy_summary_failed">Zygisk detection failed before evidence could be assembled.</string>
     <string name="zygisk_copy_summary_danger_ptrace">Calibrated crash_dump I/O counts indicate ptrace activity on init or this app\'s zygote. The process rows show which target matched. This signal does not identify an injection or root framework; other findings retain their own meaning.</string>
+    <string name="zygisk_copy_summary_danger_startup_read_early">Ordinary helper processes executed reproducible pre-AppComponentFactory read I/O absent from paired plain isolated starts on the same device, consistent with non-isolated Zygisk specialization IPC.</string>
+    <string name="zygisk_copy_summary_danger_startup_read_isolated">Plain isolated services forked from main zygote executed far more cold-start read syscalls than app_zygote isolated controls on the same device, consistent with Zygisk specialization or unload/cleanup I/O.</string>
     <string name="zygisk_copy_summary_danger_strong">FD trap or direct runtime probes exposed evidence consistent with TMP_PATH leakage, specialization tampering, namespace bypass, linker redirection, ptrace attachment, or libc-hook side effects.</string>
     <string name="zygisk_copy_summary_danger_heuristic">Multiple heuristic families surfaced in the current process. Review the individual findings and benign causes; these observations do not establish Zygisk injection.</string>
     <string name="zygisk_copy_summary_warning_startup">Three paired cold starts show unusual writes in both roles. The startup pattern needs review and cannot establish injection or provider identity.</string>

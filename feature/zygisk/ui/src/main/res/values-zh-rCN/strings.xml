@@ -27,6 +27,7 @@ limitations under the License.
     <string name="zygisk_copy_verdict_loading">正在扫描 Zygisk 运行时痕迹</string>
     <string name="zygisk_copy_verdict_failed">Zygisk 扫描失败</string>
     <string name="zygisk_copy_verdict_fd_positive">跨进程 FD 陷阱呈阳性</string>
+    <string name="zygisk_copy_verdict_startup_read">检测到启动阶段的读取 I/O 异常</string>
     <string name="zygisk_copy_verdict_ptrace_detected">检测到系统 ptrace 证据</string>
     <string name="zygisk_copy_verdict_heuristic_one">有一个启发式类别需要复核</string>
     <string name="zygisk_copy_verdict_clean">未发现 Zygisk 运行时信号</string>
@@ -34,6 +35,8 @@ limitations under the License.
     <string name="zygisk_copy_summary_loading">检测器正在收集运行时痕迹、跨进程特化证据，以及 init 和 zygote 的 ptrace I/O 检查结果。</string>
     <string name="zygisk_copy_summary_failed">Zygisk 检测在汇集证据前失败。</string>
     <string name="zygisk_copy_summary_danger_ptrace">经过校准的 crash_dump I/O 计数表明 init 或本应用的 zygote 存在 ptrace 活动。进程行会显示匹配的目标。该信号无法确定注入或 root 框架；其他发现仍各自具有独立含义。</string>
+    <string name="zygisk_copy_summary_danger_startup_read_early">普通辅助进程在 AppComponentFactory 运行前反复出现读取操作，同一设备上配对启动的普通隔离进程未出现这些操作。这与 Zygisk 在非隔离进程特化阶段的 IPC 行为相符。</string>
+    <string name="zygisk_copy_summary_danger_startup_read_isolated">在同一设备上，主 zygote 派生的普通隔离服务在冷启动时发起的读取系统调用远多于 app_zygote 派生的隔离对照组。这与 Zygisk 在进程特化或卸载清理阶段的 I/O 行为相符。</string>
     <string name="zygisk_copy_summary_danger_strong">FD 陷阱或直接运行时探测发现了与 TMP_PATH 泄漏、特化篡改、命名空间绕过、链接器重定向、ptrace 附加或 libc 钩子副作用相符的证据。</string>
     <string name="zygisk_copy_summary_danger_heuristic">当前进程出现了多个启发式类别的痕迹。请复核各项发现和良性成因；这些观察结果不能证实 Zygisk 注入。</string>
     <string name="zygisk_copy_summary_warning_startup">三次成对冷启动显示两种角色都存在异常写入。该启动模式需要复核，但无法证实注入或提供者身份。</string>

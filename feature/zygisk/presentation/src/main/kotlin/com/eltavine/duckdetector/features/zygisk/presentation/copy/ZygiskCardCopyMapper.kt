@@ -21,6 +21,7 @@ import com.eltavine.duckdetector.core.evidence.DetectorStatus
 import com.eltavine.duckdetector.features.zygisk.domain.ZygiskReferenceKind
 import com.eltavine.duckdetector.features.zygisk.domain.ZygiskReport
 import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStage
+import com.eltavine.duckdetector.features.zygisk.domain.ZygiskStartupReadTrigger
 import com.eltavine.duckdetector.features.zygisk.domain.toDetectorStatus
 import com.eltavine.duckdetector.features.zygisk.presentation.model.ZygiskCardCopy
 
@@ -66,6 +67,7 @@ internal class ZygiskCardCopyMapper {
         ZygiskStage.FAILED -> text(ZygiskCopyKey.VERDICT_FAILED)
         ZygiskStage.READY -> when {
                 report.fdTrapDetected -> text(ZygiskCopyKey.VERDICT_FD_POSITIVE)
+                report.startupReadDiff.detected -> text(ZygiskCopyKey.VERDICT_STARTUP_READ)
                 report.systemPtrace.analysis.detectedCount > 0 -> text(ZygiskCopyKey.VERDICT_PTRACE_DETECTED)
                 report.nativeStrongHitCount > 0 -> plural(
                     ZygiskCopyKey.VERDICT_NATIVE_DIRECT,
@@ -91,6 +93,13 @@ internal class ZygiskCardCopyMapper {
         ZygiskStage.READY -> when (report.toDetectorStatus()) {
             DetectorStatus.danger() -> when {
                 report.systemPtrace.analysis.detectedCount > 0 -> text(ZygiskCopyKey.SUMMARY_DANGER_PTRACE)
+                report.startupReadDiff.detected && report.nativeStrongHitCount == 0 && !report.fdTrapDetected -> {
+                    if (report.startupReadDiff.trigger == ZygiskStartupReadTrigger.ORDINARY_VS_ISOLATED_EARLY) {
+                        text(ZygiskCopyKey.SUMMARY_DANGER_STARTUP_READ_EARLY)
+                    } else {
+                        text(ZygiskCopyKey.SUMMARY_DANGER_STARTUP_READ_ISOLATED)
+                    }
+                }
                 report.strongHitCount > 0 -> text(ZygiskCopyKey.SUMMARY_DANGER_STRONG)
                 else -> text(ZygiskCopyKey.SUMMARY_DANGER_HEURISTIC)
             }
